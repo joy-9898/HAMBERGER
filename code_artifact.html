@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>햄버거 타워 쌓기 (Burger Tower Stack)</title>
+    <style>
+      :root {
+        --bg-1: #fff6e5;
+        --bg-2: #ffe0b5;
+        --card: #ffffff;
+        --ink: #2b2118;
+        --muted: #6f5a47;
+        --accent: #e85d04;
+        --accent-2: #f48c06;
+        --good: #2a9d8f;
+        --warn: #e9c46a;
+        --bad: #d62828;
+        --shadow: 0 12px 30px rgba(43, 33, 24, 0.14);
+        --radius: 16px;
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(160deg, var(--bg-1), var(--bg-2));
+        overflow: hidden;
+      }
+
+      #app {
+        max-width: 560px;
+        height: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        padding: 10px 10px 12px;
+        gap: 8px;
+      }
+
+      /* HUD */
+      .hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(8px);
+        padding: 8px 12px;
+        border-radius: var(--radius);
+        box-shadow: 0 4px 12px rgba(43, 33, 24, 0.08);
+      }
+
+      .hud-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .badge {
+        background: var(--accent);
+        color: #fff;
+        font-weight: 700;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+
+      .stat {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .lives {
+        color: var(--bad);
+        letter-spacing: 1px;
+        font-size: 15px;
+      }
+
+      .combo {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--accent);
+        background: #fff0e0;
+        padding: 2px 8px;
+        border-radius: 999px;
+        transition: transform 0.15s ease;
+      }
+
+      .combo.pop {
+        transform: scale(1.22);
+      }
+
+      .icon-btn {
+        border: none;
+        background: #f3e8d8;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 14px;
+        display: grid;
+        place-items: center;
+        transition: transform 0.1s ease, background 0.2s;
+      }
+
+      .icon-btn:active {
+        transform: scale(0.92);
+      }
+
+      /* Sub HUD */
+      .sub-hud {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 0 4px;
+      }
+
+      .gauge-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        flex: 1;
+      }
+
+      .gauge-bar {
+        position: relative;
+        flex: 1;
+        height: 10px;
+        background: rgba(43, 33, 24, 0.12);
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .gauge-fill {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        height: 100%;
+        width: 0%;
+        background: var(--good);
+        border-radius: 999px;
+        transition: width 0.1s linear, left 0.1s linear, background-color 0.2s;
+      }
+
+      .wind-badge {
+        font-size: 12px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #e8f5f3;
+        color: var(--good);
+        white-space: nowrap;
+      }
+
+      .wind-badge.breeze {
+        background: #fff4d6;
+        color: #b07d00;
+      }
+
+      .wind-badge.gust {
+        background: #ffe3e3;
+        color: var(--bad);
+      }
+
+      /* Stage */
+      .stage-wrap {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        background: #8ecae6;
+        user-select: none;
+        touch-action: manipulation;
+      }
+
+      #game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+      }
+
+      /* Toast */
+      .toast {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-12px);
+        background: rgba(43, 33, 24, 0.88);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 8px 14px;
+        border-radius: 999px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s ease, transform 0.22s ease;
+        z-index: 20;
+        white-space: nowrap;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* Modals */
+      .modal {
+        position: absolute;
+        inset: 0;
+        background: rgba(25, 18, 12, 0.55);
+        backdrop-filter: blur(4px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 30;
+      }
+
+      .modal.open {
+        display: flex;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 390px;
+        background: var(--card);
+        border-radius: 24px;
+        padding: 24px 20px;
+        text-align: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+        animation: popIn 0.24s ease;
+      }
+
+      @keyframes popIn {
+        from {
+          opacity: 0;
+          transform: scale(0.92);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      .modal-card h1 {
+        margin: 0 0 8px;
+        font-size: 26px;
+      }
+
+      .modal-card h2 {
+        margin: 0 0 6px;
+        font-size: 24px;
+      }
+
+      .desc {
+        margin: 0 0 16px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .stage-select {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+
+      .stage-btn {
+        border: 2px solid #ecdcc6;
+        background: #fffaf2;
+        color: var(--ink);
+        border-radius: 14px;
+        padding: 10px 6px;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .stage-btn small {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .stage-btn.active {
+        border-color: var(--accent);
+        background: #fff0e0;
+        color: var(--accent);
+      }
+
+      .best {
+        margin: 0 0 16px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      .primary-btn,
+      .secondary-btn {
+        border: none;
+        border-radius: 14px;
+        padding: 12px 20px;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: transform 0.1s ease, filter 0.15s ease;
+      }
+
+      .primary-btn {
+        width: 100%;
+        background: linear-gradient(135deg, var(--accent-2), var(--accent));
+        color: #fff;
+        box-shadow: 0 6px 16px rgba(232, 93, 4, 0.35);
+      }
+
+      .secondary-btn {
+        background: #f0e6d8;
+        color: var(--ink);
+      }
+
+      .primary-btn:active,
+      .secondary-btn:active {
+        transform: scale(0.96);
+      }
+
+      .stars {
+        font-size: 32px;
+        color: #f59e0b;
+        margin-bottom: 10px;
+        letter-spacing: 4px;
+      }
+
+      .result-stats {
+        list-style: none;
+        padding: 12px 16px;
+        margin: 0 0 16px;
+        background: #fff8ee;
+        border-radius: 14px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        font-size: 13px;
+        text-align: left;
+      }
+
+      .modal-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      /* Item Bar */
+      .item-bar {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+
+      .item-btn {
+        position: relative;
+        border: 2px solid #e6d5be;
+        background: #fff;
+        border-radius: 14px;
+        padding: 8px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        cursor: pointer;
+        box-shadow: 0 3px 8px rgba(43, 33, 24, 0.08);
+        transition: transform 0.1s ease, border-color 0.2s, opacity 0.2s;
+      }
+
+      .item-btn:active:not(:disabled) {
+        transform: scale(0.94);
+      }
+
+      .item-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .item-btn .key {
+        position: absolute;
+        top: 4px;
+        left: 6px;
+        font-size: 10px;
+        font-weight: 800;
+        color: var(--muted);
+      }
+
+      .item-btn .name {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ink);
+        margin-top: 6px;
+        white-space: nowrap;
+      }
+
+      .item-btn .cnt {
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--accent);
+      }
+
+      .item-btn.active {
+        border-color: var(--good);
+        background: #e8f5f3;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header class="hud">
+        <div class="hud-group">
+          <span id="hud-stage" class="badge">1단계 · 동네 분식집</span>
+          <span id="hud-floors" class="stat">층수: 0 / 10</span>
+          <span id="hud-timer" class="stat">시간: --</span>
+        </div>
+        <div class="hud-group">
+          <span id="hud-lives" class="lives">♥♥♥</span>
+          <span id="hud-score" class="stat">점수: 0</span>
+          <span id="hud-combo" class="combo">0 COMBO</span>
+          <button id="btn-mute" type="button" class="icon-btn" aria-label="음소거">🔊</button>
+        </div>
+      </header>
+
+      <div class="sub-hud">
+        <div class="gauge-wrap">
+          <span>기울기</span>
+          <div class="gauge-bar"><div id="tilt-fill" class="gauge-fill"></div></div>
+        </div>
+        <div id="wind-badge" class="wind-badge calm">바람: 잔잔함</div>
+      </div>
+
+      <main class="stage-wrap">
+        <canvas id="game-canvas" width="540" height="720"></canvas>
+        <div id="toast" class="toast" aria-live="polite"></div>
+
+        <!-- 타이틀 모달 -->
+        <div id="modal-title" class="modal open">
+          <div class="modal-card">
+            <h1>🍔 햄버거 타워 쌓기</h1>
+            <p class="desc">클릭 · Space · 터치로 재료를 떨어뜨려 목표 층수를 쌓고 윗빵을 2초간 버티세요!</p>
+            <div class="stage-select">
+              <button type="button" class="stage-btn active" data-stage="0">1단계<br /><small>10층 · 분식집</small></button>
+              <button type="button" class="stage-btn" data-stage="1">2단계<br /><small>16층 · 푸드트럭</small></button>
+              <button type="button" class="stage-btn" data-stage="2">3단계<br /><small>22층 · 미슐랭</small></button>
+            </div>
+            <p id="best-record" class="best">최고 기록: 0점 · 코인 0</p>
+            <button type="button" id="btn-start" class="primary-btn">게임 시작</button>
+          </div>
+        </div>
+
+        <!-- 결과 모달 -->
+        <div id="modal-result" class="modal">
+          <div class="modal-card">
+            <h2 id="result-title">스테이지 클리어!</h2>
+            <div id="result-stars" class="stars">★★★</div>
+            <ul class="result-stats">
+              <li>최종 점수: <strong id="res-score">0</strong></li>
+              <li>최대 콤보: <strong id="res-combo">0</strong></li>
+              <li>정렬률: <strong id="res-accuracy">0%</strong></li>
+              <li>획득 코인: <strong id="res-coins">+0</strong></li>
+            </ul>
+            <div class="modal-actions">
+              <button type="button" id="btn-retry" class="secondary-btn">다시하기</button>
+              <button type="button" id="btn-next" class="primary-btn">다음 스테이지</button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="item-bar">
+        <button type="button" class="item-btn" data-item="magnet">
+          <span class="key">1</span>
+          <span class="name">자석 젓가락</span>
+          <span id="cnt-magnet" class="cnt">x1</span>
+        </button>
+        <button type="button" class="item-btn" data-item="glue">
+          <span class="key">2</span>
+          <span class="name">치즈 접착제</span>
+          <span id="cnt-glue" class="cnt">x1</span>
+        </button>
+        <button type="button" class="item-btn" data-item="trim">
+          <span class="key">3</span>
+          <span class="name">버터 나이프</span>
+          <span id="cnt-trim" class="cnt">x1</span>
+        </button>
+        <button type="button" class="item-btn" data-item="freeze">
+          <span class="key">4</span>
+          <span class="name">냉동 타이머</span>
+          <span id="cnt-freeze" class="cnt">x1</span>
+        </button>
+      </footer>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        // 스테이지 설정
+        const STAGES = [
+          {
+            id: 0,
+            name: '1단계 · 동네 분식집',
+            targetFloors: 10,
+            swingSpeed: 1.8,
+            windMax: 0.45,
+            timeLimit: 75,
+            skyTop: '#a8dadc',
+            skyBottom: '#f1faee',
+            tableColor: '#c99768',
+          },
+          {
+            id: 1,
+            name: '2단계 · 푸드트럭',
+            targetFloors: 16,
+            swingSpeed: 2.35,
+            windMax: 1.05,
+            timeLimit: 95,
+            skyTop: '#ffd166',
+            skyBottom: '#fff3d6',
+            tableColor: '#b07d62',
+          },
+          {
+            id: 2,
+            name: '3단계 · 미슐랭',
+            targetFloors: 22,
+            swingSpeed: 2.9,
+            windMax: 1.75,
+            timeLimit: 115,
+            skyTop: '#3d5a80',
+            skyBottom: '#98c1d9',
+            tableColor: '#6d597a',
+          },
+        ];
+
+        // 재료 타입 정의
+        const INGREDIENTS = [
+          { key: 'patty', label: '패티', color: '#6b3e26', edge: '#4a2a19', h: 20, wScale: 1.0 },
+          { key: 'cheese', label: '치즈', color: '#ffb703', edge: '#fb8500', h: 12, wScale: 1.02 },
+          { key: 'lettuce', label: '양상추', color: '#52b788', edge: '#2d6a4f', h: 14, wScale: 1.06 },
+          { key: 'tomato', label: '토마토', color: '#e63946', edge: '#a4161a', h: 14, wScale: 0.96 },
+          { key: 'onion', label: '양파', color: '#f3d5ff', edge: '#9d4edd', h: 12, wScale: 0.92 },
+          { key: 'bacon', label: '베이컨', color: '#bc4749', edge: '#7f2f31', h: 12, wScale: 1.0 },
+        ];
+
+        // DOM 요소
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const hudStage = document.getElementById('hud-stage');
+        const hudFloors = document.getElementById('hud-floors');
+        const hudTimer = document.getElementById('hud-timer');
+        const hudLives = document.getElementById('hud-lives');
+        const hudScore = document.getElementById('hud-score');
+        const hudCombo = document.getElementById('hud-combo');
+        const tiltFill = document.getElementById('tilt-fill');
+        const windBadge = document.getElementById('wind-badge');
+        const toastEl = document.getElementById('toast');
+        const btnMute = document.getElementById('btn-mute');
+
+        const modalTitle = document.getElementById('modal-title');
+        const modalResult = document.getElementById('modal-result');
+        const bestRecordEl = document.getElementById('best-record');
+        const btnStart = document.getElementById('btn-start');
+        const btnRetry = document.getElementById('btn-retry');
+        const btnNext = document.getElementById('btn-next');
+
+        const resTitle = document.getElementById('result-title');
+        const resStars = document.getElementById('result-stars');
+        const resScore = document.getElementById('res-score');
+        const resCombo = document.getElementById('res-combo');
+        const resAccuracy = document.getElementById('res-accuracy');
+        const resCoins = document.getElementById('res-coins');
+
+        // 저장된 최고 기록
+        const STORAGE_KEY = 'burger_tower_stack_v1';
+        let saveData = { bestScore: 0, coins: 0 };
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
+        } catch (e) {}
+
+        function persistSave() {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+          } catch (e) {}
+        }
+
+        // 간단한 Web Audio 효과음
+        let audioCtx = null;
+        let muted = false;
+
+        function ensureAudio() {
+          if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        }
+
+        function playTone(freq, dur, type = 'sine', vol = 0.12) {
+          if (muted) return;
+          ensureAudio();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        }
+
+        // 게임 상태
+        let stageIndex = 0;
+        let state = 'title'; // title | playing | holding | result
+        let lastTime = 0;
+
+        let score = 0;
+        let lives = 3;
+        let combo = 0;
+        let maxCombo = 0;
+        let accuracySum = 0;
+        let accuracyCount = 0;
+        let timeLeft = 75;
+        let holdTimer = 0;
+
+        let stack = [];
+        let falling = null;
+        let activeBlock = null;
+        let particles = [];
+        let floatingTexts = [];
+
+        let cameraY = 0;
+        let targetCameraY = 0;
+        let swingPhase = 0;
+        let wind = 0;
+        let windTarget = 0;
+        let windTimer = 0;
+        let tilt = 0; // -1 ~ 1
+
+        let items = { magnet: 1, glue: 1, trim: 1, freeze: 1 };
+        let activeEffects = { magnet: false, glue: false, freeze: 0 };
+
+        let toastTimer = null;
+        function showToast(msg) {
+          toastEl.textContent = msg;
+          toastEl.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+        }
+
+        function updateBestText() {
+          bestRecordEl.textContent = `최고 기록: ${saveData.bestScore.toLocaleString()}점 · 코인 ${saveData.coins}`;
+        }
+
+        function updateItemUI() {
+          ['magnet', 'glue', 'trim', 'freeze'].forEach((key) => {
+            const cntEl = document.getElementById(`cnt-${key}`);
+            const btn = document.querySelector(`.item-btn[data-item="${key}"]`);
+            if (cntEl) cntEl.textContent = `x${items[key]}`;
+            if (btn) {
+              btn.disabled = items[key] <= 0 || state !== 'playing';
+              btn.classList.toggle(
+                'active',
+                (key === 'magnet' && activeEffects.magnet) ||
+                  (key === 'glue' && activeEffects.glue) ||
+                  (key === 'freeze' && activeEffects.freeze > 0)
+              );
+            }
+          });
+        }
+
+        function updateHUD() {
+          const st = STAGES[stageIndex];
+          hudStage.textContent = st.name;
+          const floors = Math.max(0, stack.length - 1);
+          hudFloors.textContent = `층수: ${floors} / ${st.targetFloors}`;
+          hudTimer.textContent = `시간: ${Math.max(0, Math.ceil(timeLeft))}s`;
+          hudLives.textContent = '♥'.repeat(lives) + '♡'.repeat(Math.max(0, 3 - lives));
+          hudScore.textContent = `점수: ${score.toLocaleString()}`;
+          hudCombo.textContent = `${combo} COMBO`;
+
+          const pct = Math.min(50, Math.abs(tilt) * 50);
+          tiltFill.style.width = `${pct}%`;
+          tiltFill.style.left = tilt >= 0 ? '50%' : `${50 - pct}%`;
+          if (Math.abs(tilt) > 0.72) {
+            tiltFill.style.backgroundColor = 'var(--bad)';
+          } else if (Math.abs(tilt) > 0.4) {
+            tiltFill.style.backgroundColor = 'var(--warn)';
+          } else {
+            tiltFill.style.backgroundColor = 'var(--good)';
+          }
+
+          const absWind = Math.abs(wind);
+          windBadge.classList.remove('calm', 'breeze', 'gust');
+          if (activeEffects.freeze > 0) {
+            windBadge.classList.add('calm');
+            windBadge.textContent = `냉동: ${activeEffects.freeze.toFixed(1)}s`;
+          } else if (absWind < 0.35) {
+            windBadge.classList.add('calm');
+            windBadge.textContent = '바람: 잔잔함';
+          } else if (absWind < 1.0) {
+            windBadge.classList.add('breeze');
+            windBadge.textContent = `바람: 산들 ${wind > 0 ? '→' : '←'}`;
+          } else {
+            windBadge.classList.add('gust');
+            windBadge.textContent = `바람: 강풍 ${wind > 0 ? '→→' : '←←'}`;
+          }
+        }
+
+        function spawnNextBlock() {
+          const st = STAGES[stageIndex];
+          const floors = stack.length - 1;
+          const isTopBun = floors >= st.targetFloors;
+          const prev = stack[stack.length - 1];
+          const baseWidth = Math.max(92, prev ? prev.w : 180);
+
+          if (isTopBun) {
+            activeBlock = {
+              x: canvas.width / 2,
+              y: getTopY() - 120,
+              w: Math.min(185, baseWidth + 10),
+              h: 34,
+              type: { key: 'topBun', label: '윗빵', color: '#e09f3e', edge: '#b06d1b', h: 34 },
+              isTopBun: true,
+            };
+          } else {
+            const ing = INGREDIENTS[Math.floor(Math.random() * INGREDIENTS.length)];
+            activeBlock = {
+              x: canvas.width / 2,
+              y: getTopY() - 120,
+              w: Math.max(88, Math.min(190, baseWidth * (ing.wScale || 1))),
+              h: ing.h,
+              type: ing,
+              isTopBun: false,
+            };
+          }
+        }
+
+        function getTopY() {
+          if (stack.length === 0) return canvas.height - 96;
+          return stack[stack.length - 1].y;
+        }
+
+        function startGame(idx = stageIndex) {
+          stageIndex = idx;
+          const st = STAGES[stageIndex];
+          state = 'playing';
+          score = 0;
+          lives = 3;
+          combo = 0;
+          maxCombo = 0;
+          accuracySum = 0;
+          accuracyCount = 0;
+          timeLeft = st.timeLimit;
+          holdTimer = 0;
+          tilt = 0;
+          wind = 0;
+          windTarget = 0;
+          windTimer = 1.5;
+          cameraY = 0;
+          targetCameraY = 0;
+          particles = [];
+          floatingTexts = [];
+          falling = null;
+          items = { magnet: 1, glue: 1, trim: 1, freeze: 1 };
+          activeEffects = { magnet: false, glue: false, freeze: 0 };
+
+          // 아랫빵 배치
+          const groundY = canvas.height - 96;
+          stack = [
+            {
+              x: canvas.width / 2,
+              y: groundY,
+              w: 190,
+              h: 28,
+              type: { key: 'bottomBun', label: '아랫빵', color: '#d9933d', edge: '#9f6118', h: 28 },
+              offsetFromPrev: 0,
+            },
+          ];
+
+          modalTitle.classList.remove('open');
+          modalResult.classList.remove('open');
+          spawnNextBlock();
+          updateItemUI();
+          updateHUD();
+          showToast(`${st.name} 시작!`);
+          ensureAudio();
+        }
+
+        function endGame(clear, reason = '') {
+          state = 'result';
+          const avgAcc = accuracyCount > 0 ? Math.round((accuracySum / accuracyCount) * 100) : 0;
+          const earnedCoins = clear ? 30 + stageIndex * 20 + maxCombo * 2 : Math.floor(score / 150);
+
+          saveData.coins += earnedCoins;
+          if (score > saveData.bestScore) saveData.bestScore = score;
+          persistSave();
+          updateBestText();
+
+          resTitle.textContent = clear ? '스테이지 클리어!' : reason || '타워가 무너졌어요!';
+          let stars = 0;
+          if (clear) {
+            stars = avgAcc >= 80 && lives >= 2 ? 3 : avgAcc >= 60 ? 2 : 1;
+          }
+          resStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+          resScore.textContent = score.toLocaleString();
+          resCombo.textContent = maxCombo;
+          resAccuracy.textContent = `${avgAcc}%`;
+          resCoins.textContent = `+${earnedCoins}`;
+
+          btnNext.style.display = clear && stageIndex < STAGES.length - 1 ? 'inline-block' : 'none';
+          modalResult.classList.add('open');
+          updateItemUI();
+          playTone(clear ? 523.25 : 196, clear ? 0.35 : 0.4, clear ? 'triangle' : 'sawtooth', 0.16);
+        }
+
+        function spawnParticles(x, y, color, count = 10) {
+          for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 40 + Math.random() * 140;
+            particles.push({
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 40,
+              life: 0.45 + Math.random() * 0.25,
+              maxLife: 0.7,
+              size: 3 + Math.random() * 4,
+              color,
+            });
+          }
+        }
+
+        function addFloatingText(x, y, text, color = '#2b2118') {
+          floatingTexts.push({ x, y, text, color, life: 0.9, vy: -52 });
+        }
+
+        function dropActive() {
+          if (state !== 'playing' || !activeBlock || falling) return;
+          falling = {
+            ...activeBlock,
+            vy: 0,
+          };
+          activeBlock = null;
+          playTone(320, 0.08, 'sine', 0.08);
+        }
+
+        function useItem(key) {
+          if (state !== 'playing' || items[key] <= 0) return;
+          items[key]--;
+          if (key === 'magnet') {
+            activeEffects.magnet = true;
+            showToast('자석 젓가락! 다음 재료가 중앙에 맞춰집니다.');
+          } else if (key === 'glue') {
+            activeEffects.glue = true;
+            showToast('치즈 접착제! 다음 착지 시 기울기가 크게 줄어듭니다.');
+          } else if (key === 'trim') {
+            if (stack.length > 1) {
+              const baseX = stack[0].x;
+              for (let i = 1; i < stack.length; i++) {
+                stack[i].x = baseX + (stack[i].x - baseX) * 0.25;
+                stack[i].offsetFromPrev *= 0.25;
+              }
+              tilt *= 0.25;
+              showToast('버터 나이프! 타워가 깔끔하게 정렬되었습니다.');
+              spawnParticles(baseX, getTopY(), '#ffd166', 16);
+            } else {
+              items[key]++;
+              showToast('정렬할 재료가 아직 없어요!');
+            }
+          } else if (key === 'freeze') {
+            activeEffects.freeze = 5.0;
+            showToast('냉동 타이머! 5초간 바람과 시간이 멈춥니다.');
+          }
+          playTone(660, 0.12, 'triangle', 0.12);
+          updateItemUI();
+          updateHUD();
+        }
+
+        function handleLanding() {
+          const prev = stack[stack.length - 1];
+          const b = falling;
+          falling = null;
+
+          if (activeEffects.magnet) {
+            b.x = prev.x;
+            activeEffects.magnet = false;
+          }
+
+          const diff = b.x - prev.x;
+          const absDiff = Math.abs(diff);
+          const maxAllow = (prev.w + b.w) * 0.44;
+
+          if (absDiff > maxAllow) {
+            // 빗나감
+            lives--;
+            combo = 0;
+            playTone(170, 0.25, 'sawtooth', 0.14);
+            addFloatingText(b.x, b.y, 'MISS!', '#d62828');
+            spawnParticles(b.x, b.y, b.type.color, 12);
+            if (lives <= 0) {
+              endGame(false, '기회를 모두 소진했어요!');
+              return;
+            }
+            spawnNextBlock();
+            updateHUD();
+            return;
+          }
+
+          // 성공 착지
+          const ratio = Math.max(0, 1 - absDiff / (prev.w * 0.55));
+          accuracySum += ratio;
+          accuracyCount++;
+
+          const newY = prev.y - b.h;
+          const placed = {
+            x: b.x,
+            y: newY,
+            w: b.w,
+            h: b.h,
+            type: b.type,
+            offsetFromPrev: diff,
+          };
+          stack.push(placed);
+
+          const isPerfect = absDiff <= 10;
+          if (isPerfect) {
+            combo++;
+            if (combo > maxCombo) maxCombo = combo;
+            hudCombo.classList.remove('pop');
+            void hudCombo.offsetWidth;
+            hudCombo.classList.add('pop');
+            addFloatingText(placed.x, placed.y - 12, `PERFECT! +${150 + combo * 30}`, '#2a9d8f');
+            score += 150 + combo * 30;
+            spawnParticles(placed.x, placed.y + placed.h / 2, '#ffd166', 14);
+            playTone(587 + Math.min(combo * 30, 300), 0.12, 'triangle', 0.12);
+          } else {
+            combo = 0;
+            const pts = Math.round(60 + ratio * 70);
+            score += pts;
+            addFloatingText(placed.x, placed.y - 12, `+${pts}`, '#2b2118');
+            spawnParticles(placed.x, placed.y + placed.h / 2, placed.type.color, 8);
+            playTone(392, 0.09, 'sine', 0.1);
+          }
+
+          // 기울기 반영
+          const tiltImpact = (diff / Math.max(60, prev.w)) * 0.42;
+          if (activeEffects.glue) {
+            tilt = (tilt + tiltImpact * 0.1) * 0.4;
+            activeEffects.glue = false;
+            showToast('치즈 접착제 효과 발동!');
+          } else {
+            tilt += tiltImpact;
+          }
+
+          // 카메라 상승
+          const groundY = canvas.height - 96;
+          const height = groundY - placed.y;
+          targetCameraY = Math.max(0, height - canvas.height * 0.48);
+
+          // 윗빵 착지 시 2초 버티기
+          if (b.isTopBun) {
+            state = 'holding';
+            holdTimer = 2.0;
+            showToast('윗빵 안착! 2초간 버티세요!');
+          } else {
+            spawnNextBlock();
+          }
+
+          updateItemUI();
+          updateHUD();
+        }
+
+        function update(dt) {
+          const st = STAGES[stageIndex];
+
+          if (state === 'playing' || state === 'holding') {
+            if (activeEffects.freeze > 0) {
+              activeEffects.freeze = Math.max(0, activeEffects.freeze - dt);
+            } else {
+              if (state === 'playing') {
+                timeLeft -= dt;
+                if (timeLeft <= 0) {
+                  endGame(false, '시간이 초과되었어요!');
+                  return;
+                }
+              }
+
+              // 바람 갱신
+              windTimer -= dt;
+              if (windTimer <= 0) {
+                windTimer = 2.2 + Math.random() * 2.0;
+                windTarget = (Math.random() * 2 - 1) * st.windMax;
+              }
+              wind += (windTarget - wind) * Math.min(1, dt * 1.4);
+
+              // 기울기 자연 흔들림
+              tilt += wind * 0.08 * dt;
+              tilt *= Math.pow(0.92, dt);
+            }
+
+            if (Math.abs(tilt) >= 1.0) {
+              endGame(false, '타워가 기울어져 무너졌어요!');
+              return;
+            }
+
+            // 윗빵 버티기
+            if (state === 'holding') {
+              holdTimer -= dt;
+              if (holdTimer <= 0) {
+                score += 500 + lives * 150;
+                endGame(true);
+                return;
+              }
+            }
+          }
+
+          // 좌우 이동 중인 재료
+          if (state === 'playing' && activeBlock) {
+            swingPhase += dt * st.swingSpeed;
+            const center = canvas.width / 2;
+            const amp = Math.min(175, canvas.width * 0.34);
+            activeBlock.x = center + Math.sin(swingPhase) * amp;
+            activeBlock.y = getTopY() - 120;
+          }
+
+          // 낙하 물리
+          if (falling) {
+            falling.vy += 1500 * dt;
+            falling.y += falling.vy * dt;
+            if (activeEffects.freeze <= 0) {
+              falling.x += wind * 55 * dt;
+            }
+            const targetY = getTopY() - falling.h;
+            if (falling.y >= targetY) {
+              falling.y = targetY;
+              handleLanding();
+            }
+          }
+
+          // 카메라 보간
+          cameraY += (targetCameraY - cameraY) * Math.min(1, dt * 6);
+
+          // 파티클
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            if (p.life <= 0) {
+              particles.splice(i, 1);
+              continue;
+            }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 420 * dt;
+          }
+
+          // 플로팅 텍스트
+          for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            const t = floatingTexts[i];
+            t.life -= dt;
+            t.y += t.vy * dt;
+            if (t.life <= 0) floatingTexts.splice(i, 1);
+          }
+
+          updateHUD();
+        }
+
+        function drawIngredient(b, yOffset) {
+          const x = b.x - b.w / 2;
+          const y = b.y + yOffset;
+          const w = b.w;
+          const h = b.h;
+
+          ctx.save();
+          if (b.type.key === 'topBun') {
+            ctx.fillStyle = b.type.color;
+            ctx.strokeStyle = b.type.edge;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x, y + h);
+            ctx.lineTo(x + w, y + h);
+            ctx.quadraticCurveTo(x + w, y - 4, x + w / 2, y - 4);
+            ctx.quadraticCurveTo(x, y - 4, x, y + h);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // 참깨
+            ctx.fillStyle = '#fff5d6';
+            for (let i = 0; i < 7; i++) {
+              const sx = x + 22 + (i * (w - 44)) / 6;
+              const sy = y + 10 + (i % 2) * 6;
+              ctx.beginPath();
+              ctx.ellipse(sx, sy, 3.5, 2, 0.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            ctx.fillStyle = b.type.color;
+            ctx.strokeStyle = b.type.edge;
+            ctx.lineWidth = 2;
+            const r = Math.min(8, h / 2);
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, r);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function draw() {
+          const st = STAGES[stageIndex];
+          const w = canvas.width;
+          const h = canvas.height;
+
+          // 하늘 배경
+          const grad = ctx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, st.skyTop);
+          grad.addColorStop(1, st.skyBottom);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // 구름
+          ctx.fillStyle = 'rgba(255,255,255,0.55)';
+          const cloudShift = (Date.now() * 0.015) % (w + 180);
+          ctx.beginPath();
+          ctx.arc((cloudShift - 60) % (w + 120), 90, 28, 0, Math.PI * 2);
+          ctx.arc((cloudShift - 30) % (w + 120), 82, 34, 0, Math.PI * 2);
+          ctx.arc((cloudShift + 8) % (w + 120), 92, 24, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          // 테이블
+          const tableY = h - 68 + cameraY;
+          ctx.fillStyle = st.tableColor;
+          ctx.fillRect(0, tableY, w, 120);
+
+          // 타워 기울기 회전
+          const pivotX = w / 2;
+          const pivotY = h - 68 + cameraY;
+          ctx.translate(pivotX, pivotY);
+          ctx.rotate(tilt * 0.24);
+          ctx.translate(-pivotX, -pivotY);
+
+          // 쌓인 재료
+          for (const b of stack) {
+            drawIngredient(b, cameraY);
+          }
+
+          // 파티클
+          for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y + cameraY, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          ctx.restore();
+
+          // 현재 흔들리는 재료 & 낙하 중인 재료
+          if (activeBlock) {
+            // 가이드 라인
+            ctx.save();
+            ctx.strokeStyle = 'rgba(43,33,24,0.22)';
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(activeBlock.x, activeBlock.y + cameraY + activeBlock.h);
+            ctx.lineTo(activeBlock.x, getTopY() + cameraY);
+            ctx.stroke();
+            ctx.restore();
+            drawIngredient(activeBlock, cameraY);
+          }
+          if (falling) {
+            drawIngredient(falling, cameraY);
+          }
+
+          // 플로팅 텍스트
+          ctx.save();
+          ctx.font = '800 18px sans-serif';
+          ctx.textAlign = 'center';
+          for (const t of floatingTexts) {
+            ctx.globalAlpha = Math.max(0, t.life);
+            ctx.fillStyle = t.color;
+            ctx.fillText(t.text, t.x, t.y + cameraY);
+          }
+          ctx.restore();
+
+          // 윗빵 버티기 게이지
+          if (state === 'holding') {
+            ctx.save();
+            ctx.fillStyle = 'rgba(43,33,24,0.78)';
+            ctx.beginPath();
+            ctx.roundRect(w / 2 - 110, 56, 220, 36, 18);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = '800 15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`버티기: ${holdTimer.toFixed(1)}s`, w / 2, 79);
+            ctx.restore();
+          }
+        }
+
+        function loop(ts) {
+          if (!lastTime) lastTime = ts;
+          const dt = Math.min(0.05, (ts - lastTime) / 1000);
+          lastTime = ts;
+          update(dt);
+          draw();
+          requestAnimationFrame(loop);
+        }
+
+        // 이벤트 바인딩
+        document.querySelectorAll('.stage-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.stage-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            stageIndex = Number(btn.dataset.stage) || 0;
+          });
+        });
+
+        btnStart.addEventListener('click', () => startGame(stageIndex));
+        btnRetry.addEventListener('click', () => startGame(stageIndex));
+        btnNext.addEventListener('click', () => startGame(Math.min(STAGES.length - 1, stageIndex + 1)));
+
+        btnMute.addEventListener('click', () => {
+          muted = !muted;
+          btnMute.textContent = muted ? '🔇' : '🔊';
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+          if (state === 'playing') {
+            e.preventDefault();
+            dropActive();
+          }
+        });
+
+        document.querySelectorAll('.item-btn').forEach((btn) => {
+          btn.addEventListener('click', () => useItem(btn.dataset.item));
+        });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.code === 'Space') {
+            if (state === 'playing') {
+              e.preventDefault();
+              dropActive();
+            }
+          } else if (e.key === '1') {
+            useItem('magnet');
+          } else if (e.key === '2') {
+            useItem('glue');
+          } else if (e.key === '3') {
+            useItem('trim');
+          } else if (e.key === '4') {
+            useItem('freeze');
+          }
+        });
+
+        // 초기화
+        updateBestText();
+        updateItemUI();
+        updateHUD();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
